@@ -1,0 +1,46 @@
+{
+  "summary": "RETEST iteration after R3F fix in FloatingPosters.jsx (rewritten with imperative Three.js + ErrorBoundary). All 5 previously blocked flows now PASS functionally. Home page loads with 0 page errors, 3D scene with posters & particles renders, hero CTAs navigate to /movies and /subscription. Premium lock shows error + /subscription link, free movie mounts video player, watchlist add/remove round-trip works, review submission persists. ONE minor text mismatch: premium error text differs from spec wording.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {
+        "screen": "MovieDetailPage premium watch error",
+        "issues": [
+          "Error text is hardcoded as 'Энэ кино Premium контент. Захиалга авна уу.' in MovieDetailPage.jsx line 63. Spec/review request expected the wording 'Premium захиалга шаардлагатай'. Functionally fine (Premium keyword + /subscription link present) but copy does not match the requested message. Recommend either updating UI string to 'Premium захиалга шаардлагатай' or using backend detail message via formatApiError(e.response?.data?.detail) for the 402 branch."
+        ]
+      }
+    ]
+  },
+  "verified_flows": [
+    "Home (/) loads with ZERO pageerrors. 3D FloatingPosters + particles + featured card all render. (PASS)",
+    "hero-cta-watch click → /movies (PASS)",
+    "hero-cta-premium click → /subscription (PASS)",
+    "POST /api/auth/register → 200 returns {user, token}. Token stored in localStorage as cine_token. (PASS)",
+    "Premium movie /movies/{id} → click watch-btn → API 402 → red error message visible with /subscription link (Premium-авах). Subscription link clickable. (FUNCTIONAL PASS, copy mismatch)",
+    "Free movie /movies/{id} → click watch-btn → video-player <video> tag mounts (data-testid=video-player present). No premium error. (PASS)",
+    "Watchlist toggle: 'Жагсаалтанд нэмэх' → click → 'Жагсаалтад'. /watchlist shows movie-card-{id}. Click again → 'Жагсаалтанд нэмэх'. (PASS)",
+    "Review submission: rating slider 9, comment text, click review-submit → review with E2E User name + comment appears in list. (PASS)"
+  ],
+  "test_report_links": [],
+  "action_items": [
+    "MINOR: Update MovieDetailPage.jsx line 63 error string from 'Энэ кино Premium контент. Захиалга авна уу.' to 'Premium захиалга шаардлагатай' (or use backend detail message) so it matches the originally specified copy. Functionality is correct; only the wording differs from the review spec."
+  ],
+  "critical_code_review_comments": [
+    "FloatingPosters.jsx imperative Three.js rewrite is clean — proper cleanup of geometries, materials, textures, listeners, and renderer.dispose(). Good use of mountRef.current parent-check before removeChild.",
+    "Hero.jsx ErrorBoundary + Suspense + StaticBackdrop fallback layered correctly; mobile + low-mem devices skip 3D entirely.",
+    "MovieDetailPage.jsx still treats setMovie(null) as both 'loading' and 'not found' — lines 81-83 have dead `movie === false` branch (unreachable). Minor maintainability issue carried over from iteration_1.",
+    "MovieDetailPage.jsx submitReview catches errors silently — user gets no feedback if review fails. Consider showing inline error.",
+    "Premium error branch (line 63) hardcodes Mongolian copy and ignores backend's e.response?.data?.detail — inconsistent with the else branch which does use formatApiError."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "n/a (skipped per request)", "frontend": "100% functional (5/5 retest flows pass); 1 minor copy mismatch"},
+  "test_credentials": "Registered runtime user e2e+1778362410@cine.mn / User@123 (works). Admin admin@cinemongolia.mn / Admin@123 (verified prior iteration).",
+  "seed_data_creation": "No new seed data; reused existing 'E2E Premium 1778361796' (premium) and 'E2E Free 1778361796' (free) movies created in iteration_1. Created one watchlist entry + one review on the free movie which were toggled/persisted as part of testing.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "All 5 retest flows pass. R3F bug fully resolved by imperative Three.js rewrite. Only remaining nit is the premium-lock error copy mismatch — functional, just wording differs. Backend already 29/29 per main agent. Stripe NOT retested per instruction. Admin CRUD edit/delete actions still untested across iterations (mentioned only as untested earlier).",
+  "rca_of_the_issue": "Previous R3F crash root cause: legacy <bufferAttribute count=.. array=.. itemSize=..> JSX prop signature was incompatible with the reconciler. Resolution applied by main agent: replaced @react-three/fiber declarative scene with imperative THREE.js (BufferGeometry.setAttribute, Mesh, Points, requestAnimationFrame loop) inside useEffect with full cleanup; wrapped in Suspense + ErrorBoundary fallback to StaticBackdrop. Verified by 0 pageerror events, hero buttons clickable, posters/particles visible in screenshot."
+}

@@ -1,0 +1,22 @@
+# environment
+.env
+backend/.env
+frontend/.env
+
+# dependencies
+node_modules/
+frontend/node_modules/
+
+# python
+__pycache__/
+*.pyc
+backend/.venv/
+.venv/
+
+# build
+frontend/build/
+dist/
+
+# logs
+*.log
+npm-debug.log*

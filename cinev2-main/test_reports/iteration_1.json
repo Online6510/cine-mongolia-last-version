@@ -1,0 +1,59 @@
+{
+  "summary": "Frontend e2e testing of CINE MONGOLIA. Most critical flows pass: admin login, admin movie CRUD, logout, register, watchlist nav, subscription cards (correct prices $9.99/$24.99/$79.99), Stripe redirect (checkout.stripe.com confirmed), mobile menu. CRITICAL: Home page (/) throws 14+ uncaught React-Three-Fiber runtime errors (R3F: Cannot set \"x-line-number\"; TypeError: Cannot convert undefined or null to object) on every load — the FloatingPosters component crashes. CRA error overlay covers the hero, blocking 'Кино үзэх' / 'Premium авах' CTA clicks for end users on desktop.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "Hero / FloatingPosters (/app/frontend/src/components/FloatingPosters.jsx)",
+        "issue": "Three.js scene throws 'R3F: Cannot set \"x-line-number\". Ensure it is an object before setting \"line-number\"' followed by repeated 'TypeError: Cannot convert undefined or null to object' from removeChild. This causes a CRA dev error overlay on every visit to /, hiding the hero and blocking hero CTA clicks. Likely culprits: (a) <bufferAttribute attach=\"attributes-position\" .../> needs args=[positions, 3] or set={} pattern in current @react-three/fiber, (b) <points> primitive disposal failing because bufferGeometry has no children defined correctly. Particles component is the prime suspect; <fog attach=\"fog\" args={[\"#030407\", 5, 14]} /> is also suspicious.",
+        "selector": "[data-testid=\"hero-cta-watch\"] / [data-testid=\"hero-cta-premium\"]",
+        "priority": "CRITICAL"
+      }
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "verified_flows": [
+    "/login admin@cinemongolia.mn/Admin@123 → redirect /, navbar shows Админ самбар + logout (PASS)",
+    "/admin loads stat cards + add-movie-btn opens form, m-save creates free + premium movie (PASS — 4 edit buttons present)",
+    "Logout → login-link reappears (PASS)",
+    "/register e2etest+<ts>@cine.mn → auto-login + redirect to / (PASS)",
+    "/watchlist accessible after auth (PASS)",
+    "/subscription renders 3 cards with $9.99/$24.99/$79.99 and 'Санал болгох' recommended badge on quarterly (PASS)",
+    "Click subscribe-monthly redirects to https://checkout.stripe.com/c/pay/cs_test_... (PASS)",
+    "Mobile viewport 390x844 — mobile-menu-btn visible, opens slide menu with all links (PASS)",
+    "Navbar search input navigates to /movies?q=... (PASS)",
+    "Filter price=premium narrows results (PASS — premium-filtered list excluded the free movie)"
+  ],
+  "untested_or_blocked": [
+    "Hero CTA buttons (hero-cta-watch / hero-cta-premium) — blocked by R3F error overlay",
+    "Premium lock 'Premium захиалга шаардлагатай' message on /movies/{id} — premium movie id extraction failed because admin & cards render title_mn (Mongolian) instead of timestamped English title; functional review couldn't be triggered. Recommend retest after R3F fix or by selecting card by data-testid that exposes id.",
+    "Free movie 'Үзэх' play / video player render — same id-extraction issue",
+    "Watchlist toggle add+verify — depends on opening movie detail",
+    "Review submission — depends on opening movie detail",
+    "Edit / delete movie in admin — only verified buttons exist; CRUD edit/delete click not exercised"
+  ],
+  "test_report_links": [],
+  "action_items": [
+    "HIGH: Fix FloatingPosters.jsx R3F errors. Suggested fixes: (1) replace `<bufferAttribute attach=\"attributes-position\" count=... array=positions itemSize=3 />` with `<bufferAttribute attach=\"attributes-position\" args={[positions, 3]} />`, (2) remove or guard <fog>, (3) ensure all geometry attributes have args. The error 'x-line-number' typically indicates JSX prop being assigned to a non-object three primitive — verify `set={}` paths.",
+    "HIGH: Add a data-testid that contains the movie id on each MovieCard root anchor (e.g. data-testid=`card-${id}`) so e2e can deterministically pick a card by id without scraping href.",
+    "MEDIUM: Show title (English) somewhere on admin movies table or expose data attributes so admins/tests can disambiguate movies that share Mongolian title.",
+    "LOW: Wrap Hero <Suspense><FloatingPosters/></Suspense> with an ErrorBoundary that falls back to the gradient hero so a 3D crash doesn't take down the home page."
+  ],
+  "critical_code_review_comments": [
+    "FloatingPosters.jsx Particles uses <bufferAttribute count={count} array={positions} itemSize={3} /> — modern @react-three/fiber expects args={[positions, 3]} for typed-array attributes; this is the likely root cause of the runtime crashes.",
+    "Hero crash brings down the /app/frontend/src/pages/HomePage.jsx tree because there is no ErrorBoundary around the lazy 3D component.",
+    "AdminDashboardPage.jsx: `confirm()` is used in del() — no test-mockable; consider a custom modal.",
+    "MovieDetailPage.jsx: setMovie(null) on error then immediately rendered as 'Ачаалж байна...' — there is no distinction between loading and not-found (movie === false branch is unreachable).",
+    "All flows correctly use REACT_APP_BACKEND_URL via /app/frontend/src/lib/api.js. JWT stored under cine_token. Good."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "n/a (skipped per request)", "frontend": "~75% (10/13 critical flows verified, 1 critical bug, 2 flows blocked due to id-extraction & R3F overlay)"},
+  "test_credentials": "admin@cinemongolia.mn / Admin@123 (works). Test user created at runtime: e2etest+<unix_ts>@cine.mn / User@123 (works).",
+  "seed_data_creation": "Created 2 admin movies via UI: 'E2E Free <ts>' (title_mn=Үнэгүй, Drama, free) and 'E2E Premium <ts>' (title_mn=Премиум, Sci-Fi, is_premium=true). They persist in DB (visible in admin edit buttons + filtered movie list).",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "main_agent_can_self_test": false,
+  "context_for_next_testing_agent": "After main agent fixes FloatingPosters.jsx (bufferAttribute args), retest: (1) home page loads with zero pageerrors, (2) hero-cta-watch + hero-cta-premium clickable, (3) /movies/{id} premium lock shows 'Premium захиалга шаардлагатай', (4) free movie video player opens, (5) watchlist add/remove round-trip, (6) review submission persistence. To find a movie's id deterministically, GET /api/movies?is_premium=true&limit=1 first.",
+  "rca_of_the_issue": "Root cause: /app/frontend/src/components/FloatingPosters.jsx <Particles> uses the legacy bufferAttribute prop signature `count={count} array={positions} itemSize={3}` which the current @react-three/fiber installed in package.json no longer accepts as a single object — the reconciler tries to set individual props on the underlying THREE.BufferAttribute and emits 'Cannot set \"x-line-number\"'. Reproduction: open the deployed URL / in any browser → CRA dev overlay shows R3F error stack. Mitigation: either (a) `<bufferAttribute attach=\"attributes-position\" args={[positions, 3]} />`, or (b) build geometry imperatively via useMemo + ref.setAttribute, or (c) wrap the Canvas in an ErrorBoundary so user experience is preserved while fixing."
+}

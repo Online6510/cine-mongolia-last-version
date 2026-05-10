@@ -1,0 +1,52 @@
+{
+  "summary": "Frontend-only retest after major Netflix-style redesign (3D removed, NetflixHero + MovieRow + iframe player, 18 real public-domain movies seeded). All 14 review-request flows verified PASS on desktop (1920x1080) and mobile (390x844). Hero auto-rotates with 3 dots, 8 MovieRow carousels render (Топ үнэлгээтэй, Хүүхэлдэйн, Шинжлэх ухаан, Сонгодог цуглуулга, Адал явдалт, Уран зөгнөлт, Инээдмийн, Аймшгийн), hover popovers with hover-play render after ~600ms hover, hero-play-btn href has ?play=1 and auto-opens player modal on detail page, YouTube/Archive iframe loads with autoplay=1 query param, premium gating shows correct copy 'Premium захиалга шаардлагатай' with /subscription link, /movies grid shows all 18, /subscription has 3 packages, admin login + seed-real-btn re-seeds idempotently (count stays 18), admin stats show users=11 movies=18. Mobile menu, hero stacking, and horizontal MovieRow scroll all work with no overflow. ZERO page errors across all flows.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {
+        "screen": "MovieRow HoverCard (all home rows)",
+        "issues": [
+          "DOM nesting warning: <a> cannot be a descendant of <a>. In MovieRow.jsx, the HoverCard wraps content in <Link to=/movies/{id}> and inside has a nested <Link to=/movies/{id}?play=1> for hover-play button (lines 17 & 29). Console hydration warning visible. Functional but invalid HTML; recommend converting outer Link to a div+useNavigate(onClick) OR converting the inner hover-play Link to a button with navigate()."
+        ]
+      }
+    ]
+  },
+  "verified_flows": [
+    "Home (/) loads with netflix-hero, 0 page errors. PASS",
+    "hero-play-btn + hero-info-btn render, info href=/movies/{id}, play href=/movies/{id}?play=1. PASS",
+    "Hero auto-rotation present (interval set), hero-dot-0/1/2 render and clicking dot-1 changes title from 'Сүнсний түгшүүр' to 'Гангийн нулимс'. PASS",
+    "8 MovieRow carousels render with row-{title} testids; 46 row-card-{id} cards visible. PASS",
+    "Hover on first row card after ~600ms shows HoverCard with hover-play-{id} button. PASS",
+    "Detail page ?play=1 query auto-opens player-modal with video-iframe (Archive.org embed Levoyagedanslalune?autoplay=1). PASS",
+    "watch-btn on free movie opens player-modal with video-iframe (autoplay=1 appended). player-close dismisses modal. PASS",
+    "watch-btn on premium movie (Nosferatu) for non-premium user shows watch-error 'Premium захиалга шаардлагатай' with /subscription anchor (Premium авах). EXACT spec copy now matches. PASS",
+    "watchlist-toggle add: text changes to 'Жагсаалтад' confirming API success. PASS",
+    "/movies catalog grid renders exactly 18 grid-card-{id} elements. PASS",
+    "/subscription renders 3 subscribe-* buttons. PASS",
+    "Admin login (admin@cinemongolia.mn / Admin@123) reaches /admin; stat cards show users=11, movies=18. seed-real-btn + add-movie-btn both rendered. PASS",
+    "Click seed-real-btn confirms dialog and re-seeds; movie count remains 18 (idempotent upsert). PASS",
+    "Mobile 390x844: mobile-menu-btn opens menu drawer; hero CTAs visible; body width 390 == viewport width (no h-overflow); 8 rows render with horizontal scroll. PASS"
+  ],
+  "test_report_links": [],
+  "action_items": [
+    "MINOR: Fix invalid <a> nested inside <a> DOM warning in /app/frontend/src/components/MovieRow.jsx HoverCard (line 17 outer Link wrapping a child Link at line 29 hover-play). Replace inner Link with <button onClick={(e)=>{e.preventDefault();e.stopPropagation();navigate(`/movies/${id}?play=1`)}}> OR remove the outer Link and make individual elements navigable. This produces a React hydration warning in console on every hover over a row card."
+  ],
+  "critical_code_review_comments": [
+    "NetflixHero.jsx: clean, AnimatePresence transitions are smooth, dots indexed properly. Featured fallback to top 5 when none flagged is a nice safeguard.",
+    "MovieRow.jsx: nested <Link> creates invalid HTML and React hydration warning - see action item.",
+    "MovieDetailPage.jsx: isEmbed() helper is good. Auto-play effect (line 75-78) calls watch() once when ?play=1 — fine. Premium error copy now matches spec ('Premium захиалга шаардлагатай') — fixed since iteration_2.",
+    "MovieDetailPage.jsx: still has dead branch `movie === false` at line 92 that never triggers because catch sets setMovie(false) which is then handled — OK actually, this works (movie=null=loading, false=error). Disregard previous concern; this is intentional.",
+    "HomePage.jsx: groups built via byGenre() - clean memoization. Skeleton row pattern good UX."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "n/a (skipped per request)", "frontend": "100% (14/14 review-request flows PASS); 1 minor DOM nesting hydration warning"},
+  "test_credentials": "Registered runtime user e2e+1778363817@cine.mn / User@123. Admin admin@cinemongolia.mn / Admin@123 verified.",
+  "seed_data_creation": "Verified backend pre-seeded 18 public-domain movies on startup (Sintel, Big Buck Bunny, Tears of Steel, A Trip to the Moon, Nosferatu [premium], Night of the Living Dead [premium], Caminandes, etc.). seed-real-btn click re-seeded idempotently to same 18.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "All review-request items pass functionally. Only nit is invalid <a> nested inside <a> in MovieRow HoverCard (hydration warning, no functional impact). Stripe checkout flow NOT clicked through to checkout per instructions. Admin CRUD edit/delete on existing rows still untested. Watchlist /watchlist page card listing was not selector-confirmed (returned 0 with row/grid/movie-card prefix selectors) but watchlist add API verified via toggle text change to 'Жагсаалтад' — recommend checking /app/frontend/src/pages/WatchlistPage.jsx for the exact testid prefix used.",
+  "rca_of_the_issue": "N/A - no functional bugs. The DOM nesting warning RCA: in MovieRow.jsx HoverCard component, the entire card content is wrapped in an outer <Link to=/movies/{id}> at line 17, and the hover-play 'Үзэх' button at line 29 is itself a <Link to=/movies/{id}?play=1>. React renders this as <a><a/></a> which is invalid HTML5 and triggers the hydration descendants warning. Fix: change inner Link to a plain button with an onClick handler that calls navigate() (and stops propagation/prevents default), or restructure the outer wrapper to be a div with onClick rather than a Link."
+}

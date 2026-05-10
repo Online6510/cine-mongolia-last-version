@@ -1,0 +1,24 @@
+{
+  "project": "CINE MONGOLIA",
+  "direction": "Premium cinematic streaming platform without 3D",
+  "do_not_use": ["Three.js", "React Three Fiber", "Draftly-style 3D", "fake payment success"],
+  "fonts": {
+    "display": "Inter Tight",
+    "body": "Inter"
+  },
+  "visual_style": {
+    "theme": "dark cinematic",
+    "inspiration": ["Netflix", "Apple TV", "HBO Max"],
+    "colors": ["black", "deep navy", "premium red", "gold", "subtle purple/blue glow"],
+    "cards": "poster/backdrop cards with cinematic hover, shadow, metadata badges, premium badges",
+    "motion": "Framer Motion only, lightweight and mobile friendly"
+  },
+  "production_rules": [
+    "Use real backend/database logic where possible",
+    "Do not activate Premium unless Stripe says paid or admin approves manual payment",
+    "Show clear configuration error when payment provider is missing",
+    "Admin must see content quality and license warnings",
+    "Public users must not see private license/admin notes",
+    "Use only licensed/public-domain content"
+  ]
+}

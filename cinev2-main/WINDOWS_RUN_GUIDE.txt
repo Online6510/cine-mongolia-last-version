@@ -1,0 +1,30 @@
+CINE MONGOLIA - WINDOWS RUN GUIDE
+
+1) BACKEND ажиллаж байгаа бол хаах шаардлагагүй. Backend зөв ассан бол:
+   Uvicorn running on http://0.0.0.0:8001
+   Application startup complete
+
+2) FRONTEND засаж асаах:
+   PowerShell-ийг cinev2-main folder дотор нээгээд:
+
+   Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+   .\FIX_FRONTEND_EOVERRIDE_WINDOWS.ps1
+
+3) Гараар хийх бол:
+   cd C:\Users\Dell\Downloads\cine_mongolia_mvp_payment_finalfix\cinev2-main\frontend
+   Remove-Item .\node_modules -Recurse -Force -ErrorAction SilentlyContinue
+   Remove-Item .\package-lock.json -Force -ErrorAction SilentlyContinue
+   npm install --legacy-peer-deps
+   npm start
+
+4) Нээх хаягууд:
+   Frontend: http://localhost:3000
+   Backend API: http://localhost:8001
+   API docs: http://localhost:8001/docs
+
+Admin:
+   admin@cinemongolia.mn
+   Admin@123
+
+Тайлбар:
+EOVERRIDE алдааг засахын тулд package.json доторх overrides хэсгийг устгасан. ajv ба ajv-keywords dependency-г шууд pin хийсэн.
